@@ -2,8 +2,14 @@ import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.mime.application import MIMEApplication
-from config import EMAIL_SENDER, EMAIL_PASSWORD, RECIPIENT_EMAIL, SMTP_SERVER, SMTP_PORT
 from pathlib import Path
+
+
+from settings import get_settings
+
+
+settings = get_settings()
+
 
 def send_email_with_reports(subject, recipient_email, excel_path, map_path, city=None):
     """
@@ -18,7 +24,7 @@ def send_email_with_reports(subject, recipient_email, excel_path, map_path, city
     """
     # --- Создание сообщения ---
     msg = MIMEMultipart()
-    msg['From'] = EMAIL_SENDER
+    msg['From'] = settings.email_sender
     msg['To'] = recipient_email
     msg['Subject'] = subject
 
@@ -56,11 +62,11 @@ def send_email_with_reports(subject, recipient_email, excel_path, map_path, city
     # --- Отправка письма ---
     server = None
     try:
-        print(f"Подключение к SMTP-серверу {SMTP_SERVER}:{SMTP_PORT}...")
-        server = smtplib.SMTP(SMTP_SERVER, SMTP_PORT)
+        print(f"Подключение к SMTP-серверу {settings.smtp_server}:{settings.smtp_port}...")
+        server = smtplib.SMTP(settings.smtp_server, settings.smtp_port)
         server.starttls()
         print("Вход в аккаунт...")
-        server.login(EMAIL_SENDER, EMAIL_PASSWORD)
+        server.login(settings.email_sender, settings.email_password)
         print("Отправка письма...")
         server.send_message(msg)
         print(f"Письмо с отчетами успешно отправлено на {recipient_email}")
@@ -82,7 +88,7 @@ def send_no_new_listings_email(subject, recipient_email):
     """
     # Создаем сообщение
     msg = MIMEMultipart()
-    msg['From'] = EMAIL_SENDER
+    msg['From'] = settings.email_sender
     msg['To'] = recipient_email
     msg['Subject'] = subject
 
@@ -94,11 +100,11 @@ def send_no_new_listings_email(subject, recipient_email):
     server = None
     try:
         # Для Mail.ru рекомендуется использовать порт 587 с STARTTLS
-        print(f"Подключение к SMTP-серверу {SMTP_SERVER}:{SMTP_PORT}...")
-        server = smtplib.SMTP(SMTP_SERVER, SMTP_PORT)
+        print(f"Подключение к SMTP-серверу {settings.smtp_server}:{settings.smtp_port}...")
+        server = smtplib.SMTP(settings.smtp_server, settings.smtp_port)
         server.starttls()
         print("Вход в аккаунт...")
-        server.login(EMAIL_SENDER, EMAIL_PASSWORD)
+        server.login(settings.email_sender, settings.email_password)
         print("Отправка письма...")
         server.send_message(msg)
         print(f"Письмо с уведомлением успешно отправлено на {recipient_email}")

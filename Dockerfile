@@ -9,4 +9,4 @@ COPY src/ .
 
 VOLUME ["/app/data", "/app/reports"]
 
-CMD ["python", "main.py"] 
+CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]

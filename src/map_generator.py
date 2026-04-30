@@ -7,7 +7,7 @@ import datetime
 import os
 import shutil
 import html
-from config import REGIONS_CONFIG
+from settings import get_settings
 
 # --- Общие настройки ---
 REPORTS_DIR = Path(__file__).parent.parent / "reports"
@@ -69,10 +69,15 @@ def create_interactive_map(listings: list[dict], city: str = "") -> Path:
     Возвращает путь к созданной карте.
     city: название города (для имени файла)
     """
+    settings = get_settings()
     # Определяем центр карты на основе региона или первого объявления
     map_center = SPB_CENTER_COORDS
-    if city and city in REGIONS_CONFIG:
-        map_center = REGIONS_CONFIG[city]["center_coords"]
+    if city and city in settings.regions_config:
+        region_center = settings.regions_config[city].center_coords
+        if isinstance(region_center, list) and len(region_center) == 2:
+            map_center = region_center
+        elif listings:
+            map_center = listings[0]["coords"]
     elif listings:
         map_center = listings[0]['coords']
     

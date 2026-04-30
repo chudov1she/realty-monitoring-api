@@ -1,92 +1,24 @@
-import os
+from settings import get_settings
+from search_settings_store import load_search_settings
 
-# --------------------------------------------------------------------------
-# ФИНАЛЬНЫЙ КОНФИГУРАЦИОННЫЙ ФАЙЛ
-# --------------------------------------------------------------------------
 
-# --- 1. Настройки API ---
-# Данные для API теперь берутся из переменных окружения
-API_USER = os.getenv("API_USER", "solodim1@ya.ru")
-API_TOKEN = os.getenv("API_TOKEN", "8fc893289b84293ced09ae71a462e41f")
-API_URL = "https://ads-api.ru/main/api"
-LIMIT = 100 # Максимальное кол-во объявлений, запрашиваемых за раз
+_settings = get_settings()
+_runtime_search = load_search_settings()
 
-# --- 2. Параметры поиска недвижимости ---
-# Чтобы отключить числовой параметр, установите его в None
-# Чтобы отключить текстовый параметр, оставьте пустые кавычки ""
-# Чтобы отключить фильтр по спискам, оставьте пустой список []
-
-# --- 2.1. Фильтр по дате ---
-# Установите True, чтобы загружать объявления только за вчерашний день.
-# Установите False, чтобы отключить фильтр по дате и получать самые свежие объявления.
-FETCH_FOR_YESTERDAY = True
-
-# --- 2.2. Основные фильтры ---
-CITY_NAME = "Санкт-Петербург"
-
-# Настройки категорий недвижимости
-# Список категорий для поиска: 7 - коммерческая недвижимость, 5 - земельные участки
-CATEGORIES = [
-    {
-        "id": 7,  # Коммерческая недвижимость
-        "name": "Коммерческая недвижимость",
-        "color": "red",  # Цвет точки на карте
-        "square_min": 60,  # Минимальная площадь в кв.м
-        "square_max": 250,  # Максимальная площадь в кв.м
-        "exclude_keywords": ["ппа", "переуступка", "готовый арендный бизнес"],
-        "exclude_building_types": ["Складское помещение"]
-    },
-    {
-        "id": 5,  # Земельные участки
-        "name": "Земельные участки", 
-        "color": "green",  # Цвет точки на карте
-        "square_min": 10,  # Минимальная площадь в сотках (10 соток)
-        "square_max": 40,  # Максимальная площадь в сотках (40 соток)
-        "exclude_keywords": [],
-        "exclude_building_types": []
-    }
-]
-
-# ID типа "Продам". Установите None для поиска по всем типам.
-NEDVIGIMOST_TYPE = 1
-
-# Настройки поиска по областям
-# Добавляем области к основным городам
+# Backward-compatible exports.
+API_USER = _settings.api_user
+API_TOKEN = _settings.api_token
+API_URL = _settings.api_url
+LIMIT = _runtime_search.limit
+FETCH_FOR_YESTERDAY = _runtime_search.fetch_for_yesterday
+NEDVIGIMOST_TYPE = _runtime_search.nedvigimost_type
+CATEGORIES = [category.model_dump() for category in _runtime_search.categories]
 REGIONS_CONFIG = {
-    "Санкт-Петербург": {
-        "cities": ["Санкт-Петербург", "Ленинградская область"],
-        "center_coords": [59.9386, 30.3141]
-    },
-    "Москва": {
-        "cities": ["Москва", "Московская область"], 
-        "center_coords": [55.7558, 37.6176]
-    }
+    key: value.model_dump() for key, value in _settings.regions_config.items()
 }
-
-# Слова-исключения для фильтрации по тексту объявления.
-# Скрипт отсеет объявления, содержащие любое из этих слов.
-EXCLUDE_KEYWORDS = ["ппа", "переуступка", "готовый арендный бизнес"]
-
-# Типы зданий для исключения.
-# Скрипт отсеет объявления, у которых "Вид объекта" содержит одно из этих значений.
-EXCLUDE_BUILDING_TYPES = ["Складское помещение"]
-
-
-# --- 3. Настройки расписания ---
-# Укажите одно или несколько времен запуска в формате "ЧЧ:ММ".
-# Например: ["09:00"] для запуска раз в день в 9 утра.
-# Или: ["09:00", "21:00"] для запуска дважды в день.
-SCHEDULE_TIMES = ["08:00"]
-
-
-# --- 4. Настройки Email ---
-# Настройки для Email теперь берутся из переменных окружения
-SMTP_SERVER = os.getenv("SMTP_SERVER", "smtp.yandex.ru")
-SMTP_PORT = int(os.getenv("SMTP_PORT", 587))
-EMAIL_SENDER = os.getenv("EMAIL_SENDER", "Andrrrrrew89@ya.ru")
-EMAIL_PASSWORD = os.getenv("EMAIL_PASSWORD", "jpnslnzazyvsebmb")
-RECIPIENT_EMAIL = os.getenv("RECIPIENT_EMAIL", "solodim1@ya.ru") #n1xu1@yandex.ru
-
-# --- 5. Режим запуска ---
-# Если True — отчёт делается сразу при запуске, если False — работает по расписанию
-RUN_ONCE = True
+SCHEDULE_TIMES = _runtime_search.schedule_times or _settings.schedule_times
+SMTP_SERVER = _settings.smtp_server
+SMTP_PORT = _settings.smtp_port
+EMAIL_SENDER = _settings.email_sender
+EMAIL_PASSWORD = _settings.email_password
+RECIPIENT_EMAIL = ",".join(_runtime_search.recipient_emails) or _settings.recipient_email

@@ -5,4 +5,7 @@ folium
 SQLAlchemy
 geopy
 xyzservices
-schedule
+fastapi
+uvicorn
+apscheduler
+pydantic-settings
