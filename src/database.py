@@ -68,6 +68,43 @@ class AppSetting(Base):
     )
 
 
+class TorgiLot(Base):
+    __tablename__ = "torgi_lots"
+
+    id = Column(Integer, primary_key=True, index=True)
+    lot_code = Column(String, nullable=False, index=True)
+    address = Column(String, nullable=False)
+    area = Column(Float, nullable=True)
+    description = Column(Text, nullable=True)
+    transaction_type = Column(String, nullable=False)  # "sale" | "rent"
+    start_price = Column(Float, nullable=True)
+    price_per_sqm = Column(Float, nullable=True)
+    deposit = Column(Float, nullable=True)
+    bidding_end_time = Column(String, nullable=True)
+    url = Column(String, nullable=True)
+    city = Column(String, nullable=True)
+    first_seen_date = Column(String, default=lambda: datetime.datetime.now().isoformat())
+
+    __table_args__ = (
+        UniqueConstraint("lot_code", name="_torgi_lot_code_uc"),
+        Index("ix_torgi_lot_code", "lot_code"),
+    )
+
+
+class TorgiRunHistory(Base):
+    __tablename__ = "torgi_run_history"
+
+    id = Column(Integer, primary_key=True, index=True)
+    started_at = Column(String, nullable=False)
+    finished_at = Column(String, nullable=True)
+    status = Column(String, nullable=False, index=True)
+    total_lots = Column(Integer, default=0)
+    new_lots = Column(Integer, default=0)
+    emails_sent = Column(Integer, default=0)
+    error_message = Column(Text, nullable=True)
+    details_json = Column(Text, nullable=True)
+
+
 def init_db() -> None:
     db_file.parent.mkdir(exist_ok=True)
     Base.metadata.create_all(bind=engine)
@@ -83,6 +120,30 @@ def get_db():
 
 def is_listing_new(db: Session, address: str, area: float) -> bool:
     return db.query(Listing).filter_by(address=address, area=area).first() is None
+
+
+def is_torgi_lot_new(db: Session, lot_code: str) -> bool:
+    return db.query(TorgiLot).filter_by(lot_code=lot_code).first() is None
+
+
+def add_torgi_lot(db: Session, lot: dict) -> TorgiLot:
+    new_lot = TorgiLot(
+        lot_code=lot["lot_code"],
+        address=lot.get("address", ""),
+        area=lot.get("area"),
+        description=lot.get("description", ""),
+        transaction_type=lot.get("transaction_type", "sale"),
+        start_price=lot.get("start_price"),
+        price_per_sqm=lot.get("price_per_sqm"),
+        deposit=lot.get("deposit"),
+        bidding_end_time=lot.get("bidding_end_time"),
+        url=lot.get("url", ""),
+        city=lot.get("city", ""),
+    )
+    db.add(new_lot)
+    db.commit()
+    db.refresh(new_lot)
+    return new_lot
 
 
 def add_listing(db: Session, ad: dict) -> Listing:

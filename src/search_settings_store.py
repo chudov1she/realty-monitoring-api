@@ -23,6 +23,63 @@ class SearchRuntimeConfig(BaseModel):
     )
     recipient_emails: list[str] = Field(default_factory=list)
 
+    # ── Ценовые фильтры ────────────────────────────────────────────────────
+    price_min: float | None = Field(
+        default=None, description="Минимальная цена объекта (руб.). None = без ограничений"
+    )
+    price_max: float | None = Field(
+        default=None, description="Максимальная цена объекта (руб.). None = без ограничений"
+    )
+
+    # ── AI-фильтры ─────────────────────────────────────────────────────────
+    ai_enabled: bool | None = Field(
+        default=None,
+        description="Включить AI-анализ. None = берётся из .env (OLLAMA_ENABLED)",
+    )
+    ai_min_score: int = Field(
+        default=0,
+        ge=0,
+        le=10,
+        description="Минимальный AI-score для включения в отчёт. 0 = не фильтровать",
+    )
+    ai_system_prompt: str | None = Field(
+        default=None,
+        description="Переопределение system prompt для AI анализа ads. None = встроенный prompt.",
+    )
+    ai_user_prompt_template: str | None = Field(
+        default=None,
+        description="Переопределение user prompt template для AI анализа ads. None = встроенный template.",
+    )
+
+    # ── Torgi-фильтры ──────────────────────────────────────────────────────
+    torgi_enabled: bool | None = Field(
+        default=None,
+        description="Включить мониторинг torgi.gov.ru. None = берётся из .env (TORGI_ENABLED)",
+    )
+    torgi_region_codes: str | None = Field(
+        default=None,
+        description=(
+            "Коды регионов через запятую "
+            "(79=СПб фильтр UI/API, 78=Москва фильтр UI/API). None = из .env"
+        ),
+    )
+    torgi_transaction_type: str = Field(
+        default="all",
+        description="Тип сделки торгов: 'all' | 'sale' | 'rent'",
+    )
+    torgi_ai_system_prompt: str | None = Field(
+        default=None,
+        description="Переопределение system prompt для AI анализа torgi. None = встроенный prompt.",
+    )
+    torgi_ai_sale_prompt_template: str | None = Field(
+        default=None,
+        description="Переопределение sale prompt template для AI анализа torgi.",
+    )
+    torgi_ai_rent_prompt_template: str | None = Field(
+        default=None,
+        description="Переопределение rent prompt template для AI анализа torgi.",
+    )
+
 
 def _default_config() -> SearchRuntimeConfig:
     settings = get_settings()

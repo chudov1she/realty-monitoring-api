@@ -11,7 +11,17 @@ from settings import get_settings
 settings = get_settings()
 
 
-def send_email_with_reports(subject, recipient_email, excel_path, map_path, city=None):
+def send_email_with_reports(
+    subject,
+    recipient_email,
+    excel_path,
+    map_path,
+    city=None,
+    ai_summary: str | None = None,
+    ai_report_path: str | None = None,
+    extra_html_blocks: list[str] | None = None,
+    extra_attachment_paths: list[str] | None = None,
+):
     """
     Отправляет email с отчетами (Excel и карта) в виде вложений.
     
@@ -31,12 +41,27 @@ def send_email_with_reports(subject, recipient_email, excel_path, map_path, city
     city_text = f"<b>{city}</b>" if city else "вашем городе"
     
     # Формируем текст письма
+    ai_block = ""
+    if ai_summary:
+        ai_block = f"""
+            <div style="border:1px solid #dbeafe;background:#f8fbff;border-radius:10px;padding:12px 14px;margin:10px 0;">
+                <div style="font-size:14px;font-weight:700;color:#1e3a8a;margin-bottom:6px;">
+                    AI-анализ по объявлениям (ads-api)
+                </div>
+                <div style="font-size:13px;line-height:1.55;color:#1f2937;">
+                    {ai_summary}
+                </div>
+            </div>
+        """
+
+    extras_html = "\n".join(extra_html_blocks or [])
     html_body = f"""
     <html>
         <body>
-            <p>Здравствуйте!</p>
             <p>Новые объявления о продаже коммерческой недвижимости в {city_text}.</p>
-            <p>Excel-отчет с детальной информацией и интерактивная карта приложены к этому письму.</p>
+            <p>Во вложениях: <b>XLS с исходными данными</b> и <b>HTML-карта</b>. AI-аналитика приведена ниже в тексте письма.</p>
+            {ai_block}
+            {extras_html}
             <p>Для просмотра карты, пожалуйста, скачайте приложенный файл <b>{Path(map_path).name if map_path else "карта"}</b> и откройте его в вашем веб-браузере.</p>
             <br>
             <p>С уважением,<br>Ваш скрипт-помощник</p>
@@ -57,6 +82,25 @@ def send_email_with_reports(subject, recipient_email, excel_path, map_path, city
         with open(map_path, 'rb') as f:
             part = MIMEApplication(f.read(), Name=Path(map_path).name)
         part['Content-Disposition'] = f'attachment; filename="{Path(map_path).name}"'
+        msg.attach(part)
+
+    # --- Прикрепление AI HTML отчета ---
+    if ai_report_path:
+        with open(ai_report_path, 'rb') as f:
+            part = MIMEApplication(f.read(), Name=Path(ai_report_path).name)
+        part['Content-Disposition'] = f'attachment; filename="{Path(ai_report_path).name}"'
+        msg.attach(part)
+
+    # --- Дополнительные вложения (например, отчеты torgi) ---
+    for path in (extra_attachment_paths or []):
+        if not path:
+            continue
+        fp = Path(path)
+        if not fp.exists():
+            continue
+        with open(fp, 'rb') as f:
+            part = MIMEApplication(f.read(), Name=fp.name)
+        part['Content-Disposition'] = f'attachment; filename="{fp.name}"'
         msg.attach(part)
 
     # --- Отправка письма ---

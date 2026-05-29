@@ -3,10 +3,14 @@ from pathlib import Path
 import datetime
 from openpyxl import load_workbook
 from openpyxl.utils import get_column_letter
-from openpyxl.styles import Font, Alignment
+from openpyxl.styles import Font, Alignment, PatternFill
 
 # Путь для сохранения отчетов
 REPORTS_DIR = Path(__file__).parent.parent / "reports"
+_HEADER_FILL = PatternFill(start_color="1F497D", end_color="1F497D", fill_type="solid")
+_HEADER_FONT = Font(color="FFFFFF", bold=True)
+_ROW_FILL = PatternFill(start_color="DDEBF7", end_color="DDEBF7", fill_type="solid")
+_LINK_FONT = Font(color="0563C1", underline="single")
 
 def _clean_reports_directory():
     """
@@ -65,46 +69,24 @@ def create_excel_report(listings: list[dict], city: str = "") -> Path | None:
 
     REPORTS_DIR.mkdir(exist_ok=True)
     
-    df = pd.DataFrame(listings)
-    
-    # Применяем форматирование к колонкам с ценами
-    if 'price_per_sqm' in df.columns:
-        df['price_per_sqm'] = df['price_per_sqm'].apply(_format_price)
-    if 'price' in df.columns:
-        df['price'] = df['price'].apply(_format_price)
+    rows: list[dict] = []
+    for item in listings:
+        city_name = str(item.get("city") or "").strip()
+        addr = str(item.get("address") or "").strip()
+        full_address = f"{city_name}, {addr}" if city_name and addr else (addr or city_name)
+        rows.append(
+            {
+                "Адрес": full_address,
+                "Категория": item.get("category_name") or "",
+                "Площадь, кв.м.": item.get("area") or "",
+                "Цена за кв.м.": _format_price(item.get("price_per_sqm", 0)),
+                "Итоговая цена": _format_price(item.get("price", 0)),
+                "Описание": str(item.get("description") or "")[:500],
+                "Ссылка на объявление": item.get("url") or "",
+            }
+        )
 
-    # Определяем правильную единицу измерения площади в зависимости от категории
-    def get_area_column_name(category):
-        category_lower = str(category).lower()
-        if 'земельные' in category_lower or 'земельный' in category_lower:
-            return 'Площадь, сотки'
-        else:
-            return 'Площадь, кв.м.'
-    
-    # Применяем правильное название колонки для площади
-    if 'category_name' in df.columns:
-        # Определяем преобладающую категорию для правильного названия колонки
-        categories = df['category_name'].dropna().unique()
-        area_column_name = 'Площадь, кв.м.'  # по умолчанию
-        for category in categories:
-            category_lower = str(category).lower()
-            if 'земельные' in category_lower or 'земельный' in category_lower:
-                area_column_name = 'Площадь, сотки'
-                break
-    else:
-        area_column_name = 'Площадь, кв.м.'
-    
-    report_df = df.rename(columns={
-        'address': 'Адрес', 'area': area_column_name, 
-        'price_per_sqm': 'Цена за кв.м.', 'price': 'Итоговая цена',
-        'description': 'Описание', 'url': 'Ссылка на объявление',
-        'category_name': 'Категория', 'category_color': 'Цвет категории'
-    })
-    
-    # Оставляем только нужные колонки (убираем колонку с изображениями)
-    columns_to_include = ['Адрес', 'Категория', area_column_name, 'Цена за кв.м.', 'Итоговая цена', 'Описание', 'Ссылка на объявление']
-    available_columns = [col for col in columns_to_include if col in report_df.columns]
-    report_df = report_df[available_columns]
+    report_df = pd.DataFrame(rows)
     
     timestamp = datetime.datetime.now().strftime("%Y-%m-%d_%H%M%S")
     city_part = f"_{city.lower().replace(' ', '_')}" if city else ""
@@ -117,7 +99,6 @@ def create_excel_report(listings: list[dict], city: str = "") -> Path | None:
     wb = load_workbook(file_path)
     ws = wb.active
 
-    # --- Поиск колонок и настройка стилей ---
     header = [cell.value for cell in ws[1]]
     try:
         url_col_letter = get_column_letter(header.index('Ссылка на объявление') + 1)
@@ -125,23 +106,40 @@ def create_excel_report(listings: list[dict], city: str = "") -> Path | None:
         print("Критическая ошибка: не найдена колонка 'Ссылка на объявление'.")
         return file_path
 
-    hyperlink_font = Font(color="0000FF", underline="single")
-
-    # --- Настройка ширины колонок ---
+    # Стиль заголовков и ширины колонок в стиле torgi XLS.
+    col_widths = {
+        "Адрес": 46,
+        "Категория": 24,
+        "Площадь, кв.м.": 14,
+        "Цена за кв.м.": 22,
+        "Итоговая цена": 20,
+        "Описание": 55,
+        "Ссылка на объявление": 20,
+    }
     for i, col_name in enumerate(header):
-        # Простой автофит
-        max_len = report_df[col_name].astype(str).map(len).max() or len(col_name)
-        ws.column_dimensions[get_column_letter(i + 1)].width = max(len(col_name), max_len) + 2
+        ws.column_dimensions[get_column_letter(i + 1)].width = col_widths.get(col_name, 18)
+        cell = ws.cell(row=1, column=i + 1)
+        cell.fill = _HEADER_FILL
+        cell.font = _HEADER_FONT
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    ws.row_dimensions[1].height = 30
 
-    # --- Итерация по строкам для настройки ссылок ---
+    # Итерация по строкам для настройки ссылок и окраски.
     for row_num in range(2, ws.max_row + 1):
+        # Единая подсветка строк (как в новом torgi XLS).
+        for col_idx in range(1, len(header) + 1):
+            ws.cell(row=row_num, column=col_idx).fill = _ROW_FILL
+            ws.cell(row=row_num, column=col_idx).alignment = Alignment(
+                vertical="top", wrap_text=True
+            )
+        ws.row_dimensions[row_num].height = 38
+
         # --- Гиперссылка на объявление ---
         url_cell = ws[f'{url_col_letter}{row_num}']
         if url_cell.value and _is_valid_url(url_cell.value):
             url_cell.hyperlink = url_cell.value
             url_cell.value = "Перейти"
-            url_cell.font = hyperlink_font
-
+            url_cell.font = _LINK_FONT
     # 3. Сохраняем итоговый файл
     wb.save(file_path)
 

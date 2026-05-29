@@ -60,13 +60,6 @@ class Settings(BaseSettings):
                 exclude_keywords=["ппа", "переуступка", "готовый арендный бизнес"],
                 exclude_building_types=["Складское помещение"],
             ),
-            CategoryConfig(
-                id=5,
-                name="Земельные участки",
-                color="green",
-                square_min=10,
-                square_max=40,
-            ),
         ]
     )
 
@@ -83,9 +76,9 @@ class Settings(BaseSettings):
         }
     )
 
-    schedule_times: list[str] = Field(default_factory=lambda: ["08:00"])
+    schedule_times: list[str] = Field(default_factory=lambda: ["08:30"])
     default_schedule_weekdays: list[str] = Field(
-        default_factory=lambda: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+        default_factory=lambda: ["mon", "tue", "wed", "thu", "fri"]
     )
     scheduler_timezone: str = "Europe/Moscow"
 
@@ -97,6 +90,28 @@ class Settings(BaseSettings):
 
     reports_dir: str = "reports"
     db_path: str = "data/realty.db"
+
+    ollama_enabled: bool = False
+    ollama_chat_url: str = "http://localhost:11434/api/chat"
+    ollama_api_key: str = ""
+    ollama_model: str = "gemma4:31b-cloud"
+    ollama_timeout_seconds: int = 300
+    ollama_max_retries: int = 4
+    ollama_retry_base_delay_seconds: int = 5
+    ollama_keep_alive: str = "15m"
+
+    torgi_enabled: bool = False
+    torgi_api_base_url: str = "https://torgi.gov.ru/new/api/public/lotcards"
+    torgi_region_codes: str = "79,78"
+    torgi_page_size: int = 100
+    torgi_request_timeout_seconds: int = 30
+    torgi_page_delay_seconds: int = 2
+    torgi_retry_base_delay_seconds: int = 2
+    torgi_max_page_retries: int = 5
+    torgi_empty_result_retry_rounds: int = 3
+    torgi_empty_result_retry_delay_seconds: int = 10
+    torgi_schedule_times: list[str] = Field(default_factory=list)
+    torgi_scheduler_timezone: str = "Europe/Moscow"
 
     @property
     def region_centers(self) -> dict[str, list[float]]:
